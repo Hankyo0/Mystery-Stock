@@ -354,6 +354,16 @@
         </div>
     </div>
 
+    <!-- FENÊTRE MODALE : CLASSEMENT EN DIRECT -->
+    <div id="leaderboard-overlay" class="turn-overlay hidden">
+        <div class="turn-modal">
+            <div style="font-size:12px; font-weight:800; color:#fbbf24; text-transform:uppercase; letter-spacing:1px;">Classement en Direct</div>
+            <h2 style="font-size:22px; font-weight:900; margin:6px 0 16px; color:#fff;">🏆 Patrimoine des Investisseurs</h2>
+            <div id="live-leaderboard-list" style="max-height:320px; overflow-y:auto; text-align:left;"></div>
+            <button class="btn-gray" onclick="toggleLiveLeaderboard()" style="margin-top:16px;">Fermer</button>
+        </div>
+    </div>
+
 
     <script>
         var firebaseConfig = {
@@ -938,6 +948,48 @@
             if (overlay) overlay.classList.add('hidden');
         }
 
+         function toggleLiveLeaderboard() {
+            var overlay = document.getElementById('leaderboard-overlay');
+            if (!overlay) return;
+            if (overlay.classList.contains('hidden')) {
+                renderLiveLeaderboard();
+                overlay.classList.remove('hidden');
+            } else {
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function renderLiveLeaderboard() {
+            var listEl = document.getElementById('live-leaderboard-list');
+            if (!listEl || !roomData || !roomData.players) return;
+            var startCash = roomData.startCash || 1000;
+
+            var ranked = Object.keys(roomData.players).map(function(pid) {
+                var p = roomData.players[pid];
+                var stockVal = calcPortfolioValue(p.portfolio, roomData.prices);
+                return {
+                    id: pid,
+                    name: p.name,
+                    total: p.cash + stockVal
+                };
+            }).sort(function(a, b) {
+                return b.total - a.total;
+            });
+
+            listEl.innerHTML = ranked.map(function(p, i) {
+                var isMe = (p.id === myId);
+                var rowCls = isMe ? 'rank-row winner' : 'rank-row';
+                var badge = i === 0 ? '🥇 ' : (i === 1 ? '🥈 ' : (i === 2 ? '🥉 ' : '#' + (i + 1) + ' '));
+                var valCls = p.total >= startCash ? 'up' : 'down';
+                var meTag = isMe ? ' <span style="font-size:11px; color:#fbbf24;">(Vous)</span>' : '';
+                return '<div class="' + rowCls + '">' +
+                    '<span>' + badge + p.name + meTag + '</span>' +
+                    '<span class="' + valCls + '">' + p.total + ' €</span>' +
+                '</div>';
+            }).join('');
+        }
+       
+
 
         function render() {
             if (!roomData) return;
@@ -1197,6 +1249,11 @@
             statusDiv.innerHTML = Object.values(roomData.players).map(function(p) {
                 return '<span class="badge ' + (p.ready ? 'ready' : '') + '">' + (p.ready ? '✅ ' : '⏳ ') + p.name + '</span>';
             }).join('');
+
+            var lbOverlay = document.getElementById('leaderboard-overlay');
+            if (lbOverlay && !lbOverlay.classList.contains('hidden')) {
+                renderLiveLeaderboard();
+            }            
         }
 
         function adjustOrder(stockId, delta) {
