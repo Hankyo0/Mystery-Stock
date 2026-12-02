@@ -1400,7 +1400,8 @@
         // Génération des QR Codes avec l'URL actuelle du site
         (function initApp() {
             var baseUrl = window.location.origin + window.location.pathname;
-            var qrUrl = 'https://qrserver.com' + encodeURIComponent(baseUrl);
+            var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(baseUrl);
+
             var q1 = document.getElementById('qr-home');
             var q2 = document.getElementById('qr-lobby');
             if (q1) q1.src = qrUrl;
