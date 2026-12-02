@@ -50,8 +50,25 @@
         .clue-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
         .clue-title { font-size: 12px; font-weight: 800; color: #fbbf24; text-transform: uppercase; }
         .clue-text { font-size: 14px; color: #fef3c7; line-height: 1.4; }
-        .clue-secret { filter: blur(6px); user-select: none; -webkit-user-select: none; transition: filter 0.15s; cursor: pointer; padding: 6px; border-radius: 6px; }
-        .clue-box:hover .clue-secret, .clue-box.revealed .clue-secret { filter: blur(0); }
+        .clue-secret {
+            filter: blur(7px);
+            user-select: none;
+            -webkit-user-select: none;
+            transition: filter 0.15s;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 6px;
+        }
+
+        .clue-secret.revealed {
+            filter: blur(0);
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+          .clue-secret:hover {
+                filter: blur(0);
+    }
+}
         .btn-rank { width: auto; padding: 6px 12px; font-size: 12px; background: #334155; color: #fbbf24; border: 1px solid #475569; border-radius: 8px; }
         .right { text-align: right; }
         .center { text-align: center; }
@@ -223,9 +240,13 @@
         <div class="clue-box">
             <div class="clue-header">
                 <span class="clue-title">🔒 Votre Indice Privé (Secret)</span>
-                <span onclick="toggleClue()" style="font-size:12px; color:#94a3b8; text-decoration:underline; cursor:pointer;">Masquer / Afficher</span>
+                <span style="font-size:11px; color:#94a3b8;">
+                    Survolez ou maintenez appuyé
+                </span>
             </div>
-            <p id="private-clue-text" class="clue-text">Chargement...</p>
+            <p id="private-clue-text" class="clue-text clue-secret">
+                Chargement...
+            </p>
         </div>
 
         <div class="card">
@@ -1389,9 +1410,6 @@
             }).join('');
         }
 
-        function toggleClue() {
-            document.getElementById('private-clue-text').classList.toggle('blur');
-        }
 
         // Génération des QR Codes avec l'URL actuelle du site
         (function initApp() {
@@ -1402,6 +1420,35 @@
             var q2 = document.getElementById('qr-lobby');
             if (q1) q1.src = qrUrl;
             if (q2) q2.src = qrUrl;
+
+         // Révélation temporaire de l'indice privé sur écran tactile
+            var clue = document.getElementById('private-clue-text');
+            
+            if (clue) {
+                clue.addEventListener('pointerdown', function(e) {
+                    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+                        clue.classList.add('revealed');
+                    }
+                });
+            
+                document.addEventListener('pointerup', function() {
+                    clue.classList.remove('revealed');
+                });
+            
+                document.addEventListener('pointercancel', function() {
+                    clue.classList.remove('revealed');
+                });
+            
+                window.addEventListener('blur', function() {
+                    clue.classList.remove('revealed');
+                });
+            
+                document.addEventListener('visibilitychange', function() {
+                    if (document.hidden) {
+                        clue.classList.remove('revealed');
+                    }
+                });
+            }
 
             // Reconnexion automatique si une partie était en cours avant rafraîchissement
             if (roomCode && myId) {
