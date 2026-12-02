@@ -90,6 +90,14 @@
         .bot-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; background: #0f172a; padding: 8px 12px; border-radius: 8px; border: 1px solid #334155; }
         .bot-row select { margin-bottom: 0; padding: 6px 10px; width: auto; font-size: 13px; }
         .special-box { background: rgba(88, 28, 135, 0.25); border: 1px solid rgba(168, 85, 247, 0.45); border-radius: 10px; padding: 14px; margin-top: 12px; }
+        .qr-box { background: #fff; padding: 10px; border-radius: 10px; display: inline-block; margin: 10px auto; }
+        .qr-box img { display: block; width: 130px; height: 130px; }
+        .turn-overlay { position: fixed; inset: 0; background: rgba(9, 13, 22, 0.94); z-index: 999; display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .turn-modal { background: #1e293b; border: 2px solid #f59e0b; border-radius: 16px; padding: 24px; width: 100%; max-width: 480px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.7); }
+        .trans-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #0f172a; border-radius: 8px; margin-bottom: 8px; font-size: 14px; }
+        .progress-bar { width: 100%; height: 6px; background: #0f172a; border-radius: 99px; overflow: hidden; margin-top: 16px; }
+        .progress-fill { height: 100%; background: #f59e0b; width: 100%; transition: width 3.4s linear; }
+
     </style>
 </head>
 <body>
@@ -164,12 +172,21 @@
                 <button class="btn-green" onclick="joinRoom()" style="width:140px;">Rejoindre</button>
             </div>
         </div>
+        <div class="divider" style="text-align:center;">
+            <p style="font-size:12px; color:#94a3b8; margin-bottom:6px;">Partager l'accès au jeu (Scan QR) :</p>
+            <div class="qr-box"><img id="qr-home" alt="QR Code"></div>
+        </div>
+
     </div>
 
     <!-- ÉCRAN 2 : SALON D'ATTENTE -->
     <div id="screen-lobby" class="hidden container-sm card">
         <p style="text-align:center; color:#94a3b8; font-size:13px;">Code du salon à partager :</p>
         <div id="display-room-code" class="room-code">----</div>
+        <div style="text-align:center;">
+            <div class="qr-box"><img id="qr-lobby" alt="QR Code Salon"></div>
+        </div>
+
         <div id="lobby-settings-summary" style="text-align:center; margin-bottom:12px;"></div>
 
         <p style="font-size:13px; color:#cbd5e1; font-weight:600;">Participants (<span id="player-count">0</span>/15) :</p>
@@ -190,6 +207,7 @@
             <div>
                 <div class="stat-label">Tour actuel</div>
                 <div class="stat-val"><span id="current-turn">1</span> / <span id="max-turns">8</span></div>
+                <span onclick="leaveRoom()" style="font-size:11px; color:#fb7185; text-decoration:underline; cursor:pointer; display:block; margin-top:4px;">Quitter</span>
             </div>
             <div id="timer-display" class="timer-box hidden">
                 <div class="stat-label">Temps restant</div>
@@ -200,6 +218,7 @@
                 <div class="stat-val up"><span id="total-wealth">1000</span> €</div>
             </div>
         </div>
+
 
         <div class="clue-box">
             <div class="clue-header">
@@ -303,6 +322,15 @@
             <ul id="rules-revelation" style="padding-left:18px; font-size:13px; color:#cbd5e1; line-height:1.6;"></ul>
         </div>
         <button class="btn-gray" onclick="location.reload()">Retour à l'accueil</button>
+    </div>
+    <!-- ÉCRAN DE TRANSITION ENTRE LES TOURS -->
+    <div id="turn-overlay" class="turn-overlay hidden">
+        <div class="turn-modal">
+            <div style="font-size:12px; font-weight:800; color:#fbbf24; text-transform:uppercase; letter-spacing:1px;">Clôture du Marché</div>
+            <h2 id="trans-title" style="font-size:24px; font-weight:900; margin:6px 0 16px; color:#fff;">Résultats du Tour 1</h2>
+            <div id="trans-summary"></div>
+            <div class="progress-bar"><div id="trans-progress" class="progress-fill"></div></div>
+        </div>
     </div>
 
     <script>
@@ -589,14 +617,20 @@
             return order;
         }
 
-                var myId = 'p_' + Math.random().toString(36).substr(2, 9);
-        var myName = '';
-        var roomCode = '';
-        var isHost = false;
+        var myId = localStorage.getItem('msm_myId');
+        if (!myId) {
+            myId = 'p_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('msm_myId', myId);
+        }
+        var myName = localStorage.getItem('msm_myName') || '';
+        var roomCode = localStorage.getItem('msm_roomCode') || '';
+        var isHost = localStorage.getItem('msm_isHost') === 'true';
         var roomData = null;
+        var lastShownTurn = 0;
         var pendingOrders = {};
         var timerInterval = null;
         var lastAutoSubmittedTurn = 0;
+
 
         function resetPendingOrders() {
             pendingOrders = {};
@@ -608,6 +642,17 @@
             var obj = {};
             for (var i = 0; i < ALL_STOCKS.length; i++) obj[ALL_STOCKS[i].id] = defaultVal;
             return obj;
+        }
+        function saveSession() {
+            localStorage.setItem('msm_myName', myName);
+            localStorage.setItem('msm_roomCode', roomCode);
+            localStorage.setItem('msm_isHost', isHost ? 'true' : 'false');
+        }
+
+        function leaveRoom() {
+            localStorage.removeItem('msm_roomCode');
+            localStorage.removeItem('msm_isHost');
+            location.reload();
         }
 
         function showScreen(id) {
@@ -684,6 +729,8 @@
                 players: playersObj
             };
 
+            saveSession();
+
             db.ref('rooms/' + roomCode).set(initialRoom).then(function() {
                 listenToRoom();
             });
@@ -701,6 +748,9 @@
                 if (data.status !== 'lobby') return alert("La partie a déjà commencé !");
                 var pCount = Object.keys(data.players || {}).length;
                 if (pCount >= 15) return alert("Salon complet (15 participants max) !");
+               
+            isHost = false;
+            saveSession();
 
                 roomRef.child('players/' + myId).set({
                     name: myName,
@@ -833,6 +883,45 @@
             });
         }
 
+        function showTurnTransition(closedTurn) {
+            var overlay = document.getElementById('turn-overlay');
+            var title = document.getElementById('trans-title');
+            var summary = document.getElementById('trans-summary');
+            var bar = document.getElementById('trans-progress');
+            if (!overlay || !roomData || !roomData.history) return;
+
+            var activeStocks = getActiveStocks();
+            var hist = roomData.history;
+            var curr = hist[hist.length - 1];
+            var prev = hist.length >= 2 ? hist[hist.length - 2] : curr;
+
+            title.innerText = 'Clôture du Tour ' + closedTurn;
+            summary.innerHTML = activeStocks.map(function(s) {
+                var oldP = prev[s.id];
+                var newP = curr[s.id];
+                var diff = newP - oldP;
+                var diffStr = diff > 0 ? '<span class="up">+' + diff + ' €</span>' : (diff < 0 ? '<span class="down">' + diff + ' €</span>' : '<span style="color:#94a3b8;">0 €</span>');
+                return '<div class="trans-row">' +
+                    '<span class="' + s.cls + '">' + s.name + '</span>' +
+                    '<span style="color:#94a3b8;">' + oldP + ' € ➔ <strong style="color:#fff;">' + newP + ' €</strong></span>' +
+                    '<strong style="min-width:60px; text-align:right;">' + diffStr + '</strong>' +
+                '</div>';
+            }).join('');
+
+            bar.style.transition = 'none';
+            bar.style.width = '100%';
+            overlay.classList.remove('hidden');
+
+            setTimeout(function() {
+                bar.style.transition = 'width 3.4s linear';
+                bar.style.width = '0%';
+            }, 50);
+
+            setTimeout(function() {
+                overlay.classList.add('hidden');
+            }, 3500);
+        }
+
         function render() {
             if (!roomData) return;
 
@@ -854,10 +943,15 @@
                 else document.getElementById('guest-wait').classList.remove('hidden');
             } 
             else if (roomData.status === 'playing') {
+                if (lastShownTurn > 0 && roomData.turn > lastShownTurn) {
+                    showTurnTransition(roomData.turn - 1);
+                }
+                lastShownTurn = roomData.turn;
                 showScreen('screen-game');
                 startTimerLoop();
                 renderGame();
-            } 
+            }
+
             else if (roomData.status === 'ended') {
                 if (timerInterval) clearInterval(timerInterval);
                 showScreen('screen-end');
@@ -1302,6 +1396,36 @@
         function toggleClue() {
             document.getElementById('private-clue-text').classList.toggle('blur');
         }
+
+        // Génération des QR Codes avec l'URL actuelle du site
+        (function initApp() {
+            var baseUrl = window.location.origin + window.location.pathname;
+            var qrUrl = 'https://qrserver.com' + encodeURIComponent(baseUrl);
+            var q1 = document.getElementById('qr-home');
+            var q2 = document.getElementById('qr-lobby');
+            if (q1) q1.src = qrUrl;
+            if (q2) q2.src = qrUrl;
+
+            // Reconnexion automatique si une partie était en cours avant rafraîchissement
+            if (roomCode && myId) {
+                db.ref('rooms/' + roomCode).once('value').then(function(snap) {
+                    if (snap.exists()) {
+                        var data = snap.val();
+                        if (data.players && data.players[myId] && data.status !== 'ended') {
+                            isHost = (data.host === myId);
+                            saveSession();
+                            lastShownTurn = data.turn || 1;
+                            listenToRoom();
+                        } else {
+                            localStorage.removeItem('msm_roomCode');
+                        }
+                    } else {
+                        localStorage.removeItem('msm_roomCode');
+                    }
+                });
+            }
+        })();
+        
     </script>
 </body>
 </html>
