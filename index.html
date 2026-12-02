@@ -50,10 +50,9 @@
         .clue-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
         .clue-title { font-size: 12px; font-weight: 800; color: #fbbf24; text-transform: uppercase; }
         .clue-text { font-size: 14px; color: #fef3c7; line-height: 1.4; }
-        .blur { filter: blur(5px); user-select: none; }
-        table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        th { text-align: left; color: #94a3b8; font-size: 11px; padding-bottom: 8px; border-bottom: 1px solid #334155; }
-        td { padding: 9px 0; border-bottom: 1px solid #1e293b; }
+        .clue-secret { filter: blur(6px); user-select: none; -webkit-user-select: none; transition: filter 0.15s; cursor: pointer; padding: 6px; border-radius: 6px; }
+        .clue-box:hover .clue-secret, .clue-box.revealed .clue-secret { filter: blur(0); }
+        .btn-rank { width: auto; padding: 6px 12px; font-size: 12px; background: #334155; color: #fbbf24; border: 1px solid #475569; border-radius: 8px; }
         .right { text-align: right; }
         .center { text-align: center; }
         .c-alpha { color: #60a5fa; font-weight: 700; }
@@ -216,25 +215,31 @@
             <div style="text-align:right;">
                 <div class="stat-label">Patrimoine Net</div>
                 <div class="stat-val up"><span id="total-wealth">1000</span> €</div>
+                <button class="btn-rank" onclick="toggleLiveLeaderboard()" style="margin-top:4px;">🏆 Classement</button>
+            </div>            
+        </div>
+        <!-- CLASSEMENT EN DIRECT (MASQUÉ PAR DÉFAUT) -->
+        <div id="live-leaderboard-card" class="card hidden">
+            <div class="top-bar" style="margin-bottom:10px;">
+                <span class="stat-label" style="font-weight:700; color:#fbbf24;">🏆 Classement en direct</span>
+                <span onclick="toggleLiveLeaderboard()" style="font-size:12px; color:#94a3b8; cursor:pointer; text-decoration:underline;">Fermer</span>
             </div>
+            <div id="live-leaderboard-list"></div>
         </div>
 
 
-        <div class="clue-box">
+        <div id="clue-box" class="clue-box"
+             ontouchstart="this.classList.add('revealed')"
+             ontouchend="this.classList.remove('revealed')"
+             ontouchcancel="this.classList.remove('revealed')"
+             oncontextmenu="return false;">
             <div class="clue-header">
-                <span class="clue-title">🔒 Votre Indice Privé (Secret)</span>
-                <span onclick="toggleClue()" style="font-size:12px; color:#94a3b8; text-decoration:underline; cursor:pointer;">Masquer / Afficher</span>
+                <span class="clue-title">🔒 Votre Indice Privé</span>
+                <span style="font-size:11px; color:#fbbf24;">Maintenir appuyé ou survoler pour lire</span>
             </div>
-            <p id="private-clue-text" class="clue-text">Chargement...</p>
+            <p id="private-clue-text" class="clue-text clue-secret">Chargement...</p>
         </div>
 
-        <div class="card">
-            <div class="top-bar">
-                <span class="stat-label" style="font-weight:700;">Évolution individuelle des cours</span>
-                <span style="font-size:11px; color:#64748b;">Touchez ou survolez un point</span>
-            </div>
-            <div id="charts-grid" class="charts-grid"></div>
-        </div>
 
         <div class="card">
             <div class="top-bar" style="margin-bottom:10px;">
@@ -631,6 +636,7 @@
         var pendingOrders = {};
         var timerInterval = null;
         var lastAutoSubmittedTurn = 0;
+        var lastAlertedTurn = 0;
 
 
         function resetPendingOrders() {
@@ -848,6 +854,30 @@
             });
         }
 
+        function playUrgentAlert() {
+            // Vibration sur smartphone (2 impulsions)
+            if (navigator.vibrate) {
+                navigator.vibrate([200, 100, 200]);
+            }
+            // Double bip sonore léger généré par le navigateur
+            try {
+                var AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                var ctx = new AudioCtx();
+                [0, 0.22].forEach(function(delay) {
+                    var osc = ctx.createOscillator();
+                    var gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = 880;
+                    gain.gain.value = 0.12;
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + delay);
+                    osc.stop(ctx.currentTime + delay + 0.14);
+                });
+            } catch (e) {}
+        }
+
         function startTimerLoop() {
             if (timerInterval) clearInterval(timerInterval);
             if (!roomData || roomData.status !== 'playing' || !roomData.turnDuration || roomData.turnDuration <= 0) {
@@ -865,17 +895,26 @@
                 var boxEl = document.getElementById('timer-display');
                 clockEl.innerText = (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
 
-                if (sec <= 15) boxEl.classList.add('timer-urgent');
-                else boxEl.classList.remove('timer-urgent');
+                if (sec <= 15) {
+                    boxEl.classList.add('timer-urgent');
+                    var me = roomData.players[myId];
+                    if (sec > 0 && lastAlertedTurn !== roomData.turn && me && !me.ready) {
+                        lastAlertedTurn = roomData.turn;
+                        playUrgentAlert();
+                    }
+                } else {
+                    boxEl.classList.remove('timer-urgent');
+                }
 
                 if (sec === 0 && lastAutoSubmittedTurn !== roomData.turn) {
                     lastAutoSubmittedTurn = roomData.turn;
-                    var me = roomData.players[myId];
-                    if (me && !me.ready) submitOrders();
+                    var meNow = roomData.players[myId];
+                    if (meNow && !meNow.ready) submitOrders();
                     else if (isHost) forceCloseTurn();
                 }
             }, 500);
         }
+
 
         function forceCloseTurn() {
             if (!isHost) return;
@@ -885,32 +924,49 @@
             });
         }
 
+        function getSortedLeaderboard() {
+            if (!roomData || !roomData.players) return [];
+            var startCash = roomData.startCash || 1000;
+            return Object.values(roomData.players).map(function(p) {
+                var stockVal = calcPortfolioValue(p.portfolio, roomData.prices);
+                var total = p.cash + stockVal;
+                return { name: p.name, total: total, diff: total - startCash };
+            }).sort(function(a, b) { return b.total - a.total; });
+        }
+
+        function buildLeaderboardRows(list) {
+            return list.map(function(p, i) {
+                var cls = i === 0 ? 'rank-row winner' : 'rank-row';
+                var badge = i === 0 ? '👑 ' : '#' + (i + 1) + ' ';
+                var valCls = p.diff >= 0 ? 'up' : 'down';
+                var diffTxt = p.diff >= 0 ? ('+' + p.diff + '€') : (p.diff + '€');
+                return '<div class="' + cls + '" style="font-size:13px; padding:9px 12px;">' +
+                    '<span>' + badge + p.name + '</span>' +
+                    '<span><strong>' + p.total + ' €</strong> <span class="' + valCls + '" style="font-size:11px;">(' + diffTxt + ')</span></span>' +
+                '</div>';
+            }).join('');
+        }
+
+        function toggleLiveLeaderboard() {
+            var card = document.getElementById('live-leaderboard-card');
+            if (!card) return;
+            card.classList.toggle('hidden');
+            if (!card.classList.contains('hidden')) {
+                document.getElementById('live-leaderboard-list').innerHTML = buildLeaderboardRows(getSortedLeaderboard());
+            }
+        }
+
         function showTurnTransition(closedTurn) {
             var overlay = document.getElementById('turn-overlay');
             var title = document.getElementById('trans-title');
             var summary = document.getElementById('trans-summary');
-            if (!overlay || !roomData || !roomData.history) return;
+            if (!overlay || !roomData) return;
 
-            var activeStocks = getActiveStocks();
-            var hist = roomData.history;
-            var curr = hist[hist.length - 1];
-            var prev = hist.length >= 2 ? hist[hist.length - 2] : curr;
-
-            title.innerText = 'Clôture du Tour ' + closedTurn;
-            summary.innerHTML = activeStocks.map(function(s) {
-                var oldP = prev[s.id];
-                var newP = curr[s.id];
-                var diff = newP - oldP;
-                var diffStr = diff > 0 ? '<span class="up">+' + diff + ' €</span>' : (diff < 0 ? '<span class="down">' + diff + ' €</span>' : '<span style="color:#94a3b8;">0 €</span>');
-                return '<div class="trans-row">' +
-                    '<span class="' + s.cls + '">' + s.name + '</span>' +
-                    '<span style="color:#94a3b8;">' + oldP + ' € ➔ <strong style="color:#fff;">' + newP + ' €</strong></span>' +
-                    '<strong style="min-width:60px; text-align:right;">' + diffStr + '</strong>' +
-                '</div>';
-            }).join('');
-
+            title.innerText = 'Classement après le Tour ' + closedTurn;
+            summary.innerHTML = buildLeaderboardRows(getSortedLeaderboard());
             overlay.classList.remove('hidden');
         }
+
 
         function closeTurnTransition() {
             var overlay = document.getElementById('turn-overlay');
@@ -1176,6 +1232,12 @@
             statusDiv.innerHTML = Object.values(roomData.players).map(function(p) {
                 return '<span class="badge ' + (p.ready ? 'ready' : '') + '">' + (p.ready ? '✅ ' : '⏳ ') + p.name + '</span>';
             }).join('');
+
+            var liveCard = document.getElementById('live-leaderboard-card');
+            if (liveCard && !liveCard.classList.contains('hidden')) {
+                document.getElementById('live-leaderboard-list').innerHTML = buildLeaderboardRows(getSortedLeaderboard());
+            }
+
         }
 
         function adjustOrder(stockId, delta) {
