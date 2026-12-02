@@ -718,6 +718,13 @@
                 if (!snap.exists()) return;
                 roomData = snap.val();
                 render();
+
+                if (isHost && roomData.status === 'playing' && roomData.players) {
+                    var players = Object.values(roomData.players);
+                    if (players.length > 0 && players.every(function(p) { return p.ready; })) {
+                        processTurn(roomData);
+                    }
+                }
             });
         }
 
