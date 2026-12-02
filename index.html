@@ -583,6 +583,34 @@
 
             return order;
         }
+
+                var myId = 'p_' + Math.random().toString(36).substr(2, 9);
+        var myName = '';
+        var roomCode = '';
+        var isHost = false;
+        var roomData = null;
+        var pendingOrders = {};
+        var timerInterval = null;
+        var lastAutoSubmittedTurn = 0;
+
+        function resetPendingOrders() {
+            pendingOrders = {};
+            for (var i = 0; i < ALL_STOCKS.length; i++) pendingOrders[ALL_STOCKS[i].id] = 0;
+        }
+        resetPendingOrders();
+
+        function makeStockObj(defaultVal) {
+            var obj = {};
+            for (var i = 0; i < ALL_STOCKS.length; i++) obj[ALL_STOCKS[i].id] = defaultVal;
+            return obj;
+        }
+
+        function showScreen(id) {
+            var screens = new Array('screen-home', 'screen-lobby', 'screen-game', 'screen-end');
+            for (var i = 0; i < screens.length; i++) document.getElementById(screens[i]).classList.add('hidden');
+            document.getElementById(id).classList.remove('hidden');
+        }
+
         function generateCode() {
             var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
             var res = '';
