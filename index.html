@@ -665,6 +665,46 @@
         var pendingOrders = {};
         var timerInterval = null;
         var lastAutoSubmittedTurn = 0;
+        var lastAlertedTurn = 0;
+        var audioCtx = null;
+
+        function unlockAudio() {
+            if (!audioCtx) {
+                var AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function triggerOneMinuteAlert() {
+            // 1. Vibration sur smartphone (Android / navigateurs compatibles)
+            if (navigator.vibrate) {
+                navigator.vibrate([250, 120, 250]);
+            }
+
+            // 2. Double bip sonore synthétisé (sans fichier externe)
+            try {
+                unlockAudio();
+                if (!audioCtx) return;
+                var now = audioCtx.currentTime;
+                var freqs = [880, 1174];
+                for (var i = 0; i < freqs.length; i++) {
+                    var osc = audioCtx.createOscillator();
+                    var gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freqs[i], now + (i * 0.18));
+                    gain.gain.setValueAtTime(0.15, now + (i * 0.18));
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + (i * 0.18) + 0.15);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + (i * 0.18));
+                    osc.stop(now + (i * 0.18) + 0.16);
+                }
+            } catch (e) {}
+        }
+        
 
 
         function resetPendingOrders() {
@@ -901,6 +941,12 @@
 
                 if (sec <= 15) boxEl.classList.add('timer-urgent');
                 else boxEl.classList.remove('timer-urgent');
+
+                if (sec <= 60 && sec > 0 && lastAlertedTurn !== roomData.turn) {
+                    lastAlertedTurn = roomData.turn;
+                    var meCheck = roomData.players[myId];
+                    if (meCheck && !meCheck.ready) triggerOneMinuteAlert();
+                }                
 
                 if (sec === 0 && lastAutoSubmittedTurn !== roomData.turn) {
                     lastAutoSubmittedTurn = roomData.turn;
@@ -1530,6 +1576,9 @@
                     }
                 });
             }
+           
+            document.addEventListener('pointerdown', unlockAudio, { once: true });
+
         })();
         
     </script>
