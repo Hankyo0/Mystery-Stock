@@ -65,10 +65,11 @@
         }
 
         @media (hover: hover) and (pointer: fine) {
-          .clue-secret:hover {
+            .clue-box:hover .clue-secret {
                 filter: blur(0);
-    }
-}
+            }
+        }
+
         .btn-rank { width: auto; padding: 6px 12px; font-size: 12px; background: #334155; color: #fbbf24; border: 1px solid #475569; border-radius: 8px; }
         .right { text-align: right; }
         .center { text-align: center; }
@@ -237,17 +238,18 @@
         </div>
 
 
-        <div class="clue-box">
+         <div id="clue-box" class="clue-box" style="cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:none;">
             <div class="clue-header">
                 <span class="clue-title">🔒 Votre Indice Privé (Secret)</span>
-                <span style="font-size:11px; color:#94a3b8;">
-                    Survolez ou maintenez appuyé
+                <span style="font-size:11px; color:#fbbf24; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.4); padding:3px 8px; border-radius:6px; font-weight:700;">
+                    👁️ Maintenir ici
                 </span>
             </div>
             <p id="private-clue-text" class="clue-text clue-secret">
                 Chargement...
             </p>
         </div>
+
 
         <div class="card">
             <div class="top-bar">
@@ -1478,34 +1480,36 @@
             if (q1) q1.src = qrUrl;
             if (q2) q2.src = qrUrl;
 
-         // Révélation temporaire de l'indice privé sur écran tactile
+            // Révélation temporaire de l'indice privé sur écran tactile (depuis tout le cadre)
+            var clueBox = document.getElementById('clue-box');
             var clue = document.getElementById('private-clue-text');
-            
-            if (clue) {
-                clue.addEventListener('pointerdown', function(e) {
+
+            if (clueBox && clue) {
+                clueBox.addEventListener('pointerdown', function(e) {
                     if (e.pointerType === 'touch' || e.pointerType === 'pen') {
                         clue.classList.add('revealed');
                     }
                 });
-            
+
                 document.addEventListener('pointerup', function() {
                     clue.classList.remove('revealed');
                 });
-            
+
                 document.addEventListener('pointercancel', function() {
                     clue.classList.remove('revealed');
                 });
-            
+
                 window.addEventListener('blur', function() {
                     clue.classList.remove('revealed');
                 });
-            
+
                 document.addEventListener('visibilitychange', function() {
                     if (document.hidden) {
                         clue.classList.remove('revealed');
                     }
                 });
             }
+
 
             // Reconnexion automatique si une partie était en cours avant rafraîchissement
             if (roomCode && myId) {
